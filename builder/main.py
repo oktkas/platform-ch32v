@@ -410,10 +410,23 @@ if upload_protocol == "minichlink":
         ], "Disabling Flash Protection", is_minichlink),
         "Disable Flash Protection"
     )
-    # -u power-cycles the target and erases the whole chip, so it reaches a
-    # chip whose firmware remaps SWIO, sleeps or is protected. It keeps the
-    # project's upload_flags (programmer selection) except -H, which would
-    # power-cycle and halt first and fail on such a chip.
+    # -u erases the whole chip by power off, so it reaches a chip whose
+    # firmware remaps SWIO at once, sleeps or is protected. On a WCH-LinkE it
+    # is the LinkE's own erase by power off, which needs the chip family: a
+    # wrong one leaves the LinkE unresponsive for minutes. The family comes
+    # from the board's MCU (minichlink's family numbers); boards not listed
+    # get minichlink's default (CH32V00x). It keeps the project's
+    # upload_flags (programmer selection) except -H, which would power-cycle
+    # and halt first and fail on such a chip.
+    unbrick_families = (
+        ("ch32v003", "v003"), ("ch32v00", "v00x"), ("ch32m007", "v00x"),
+        ("ch32x03", "x03x"), ("ch32v10", "0x01"), ("ch32v205", "0xce"),
+        ("ch32v20", "0x05"), ("ch32v30", "0x06"), ("ch32v317", "0x86"), ("ch32l103", "0x0e"), ("ch643", "0x0c"),
+        ("ch641", "0x49"), ("ch32h41", "0xc6"),
+    )
+    unbrick_family = next(
+        (f for prefix, f in unbrick_families if chip_name.startswith(prefix)),
+        None)
     unbrick_flags = [
         f for f in env.GetProjectOption("upload_flags", []) if f != "-H"
     ]
@@ -421,8 +434,9 @@ if upload_protocol == "minichlink":
         "unbrick", None, env.VerboseAction(" ".join(
             ["\"%s\"" % os.path.join(
                 platform.get_package_dir("tool-minichlink") or "",
-                "minichlink")] + unbrick_flags + ["-u"]),
-            "Unbricking (erasing the whole chip)"),
+                "minichlink")] + unbrick_flags + ["-u"] +
+            ([unbrick_family] if unbrick_family else [])),
+            "Unbricking (erasing the whole chip by power off)"),
         "Unbrick (Erase All)"
     )
     # -i prints the chip type, flash size, UUID and read protection; -b lets
